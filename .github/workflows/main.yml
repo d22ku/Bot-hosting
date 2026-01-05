@@ -1,0 +1,524 @@
+from cfonts import render
+import os
+import time
+import random
+import sys
+import json
+import threading
+import warnings
+from concurrent.futures import ThreadPoolExecutor
+from rich.console import Console
+import re
+
+console = Console()
+
+COLOR_COMBOS = [
+    ['green', 'yellow'],
+    ['magenta', 'red'],
+    ['blue', 'cyan'],
+    ['white', 'gray'],
+    ['red', 'magenta'],
+    ['yellow', 'green']
+]
+
+DAAKU_colors, DAAKU_colors, enc_colors, trail_colors = random.sample(COLOR_COMBOS, 4)
+
+DAAKU = render('IG-SPAM', colors
+    =DAAKU_colors, align='center', font='block', background='black')
+DAAKU 
+    = render('THIS SPAM IS CREATED BY DAAKU', colors=DAAKU_colors, align='right', font='console', background='black')
+
+print(DAAKU)
+print(DAAKU)
+
+try:
+    from instagrapi import Client
+    from instagrapi.exceptions import ChallengeRequired
+except ImportError:
+    console.print("[bold yellow]📦 Installing instagrapi...[/bold yellow]")
+    os.system("pip install instagrapi > /dev/null 2>&1")
+    from instagrapi import Client
+    from instagrapi.exceptions import ChallengeRequired
+
+class MassSpammer:
+    def __init__(self):
+        self.num_accounts = 0
+        self.num_agents = 0
+        self.clients = []  
+        self.agent_clients = [] 
+        self.running = False
+        self.total_sent = 0
+        self.success_count = 0
+        self.fail_count = 0
+        self.start_time = None
+        self.lock = threading.Lock()
+        self.active_agents = set()
+        self.agent_speeds = []
+        self.session_file = "DAAKU.json"
+        self.loaded_sessions = 0
+        self.account_credentials = []
+        self.max_agents_per_account = 20
+        self.account_agent_mapping = {}
+        self.agents_per_account = []
+        self.health_check_thread = None
+
+        self.spam_messages = [
+            "⌦---------------------➠- 𝐏𝐄𝐄❤️‍🔥🫦 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀p❤️‍🔥🫦 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀❤️‍🔥🫦⌦---------------------➠- 𝐏𝐄𝐄❤️‍🔥🫦 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀❤️‍🔥🫦❤️‍🔥🫦 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀❤️‍🔥🫦⌦---------------------➠- 𝐏𝐄𝐄❤️‍🔥🫦 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀❤️‍🔥🫦❤️‍🔥🫦 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀❤️‍🔥🫦⌦---------------------➠- 𝐏𝐄𝐄❤️‍🔥🫦 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀❤️‍🔥🫦❤️‍🔥🫦 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀❤️‍🔥🫦⌦---------------------➠- 𝐏𝐄𝐄❤️‍🔥🫦 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀❤️‍🔥🫦❤️‍🔥🫦 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀❤️‍🔥🫦⌦---------------------➠- 𝐏𝐄𝐄❤️‍🔥🫦 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀❤️‍🔥🫦❤️‍🔥🫦 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀❤️‍🔥🫦⌦---------------------➠- 𝐏𝐄𝐄❤️‍🔥🫦 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀❤️‍🔥🫦❤️‍🔥🫦 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀❤️‍🔥🫦⌦---------------------➠- 𝐏𝐄𝐄❤️‍🔥🫦 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀❤️‍🔥🫦❤️‍🔥🫦 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀❤️‍🔥🫦⌦---------------------➠- 𝐏𝐄𝐄❤️‍🔥🫦 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀❤️‍🔥🫦❤️‍🔥🫦 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀❤️‍🔥🫦⌦---------------------➠- 𝐏𝐄𝐄❤️‍🔥🫦 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀❤️‍🔥🫦❤️‍🔥🫦 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀❤️‍🔥🫦⌦---------------------➠- 𝐏𝐄𝐄❤️‍🔥🫦 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀❤️‍🔥🫦❤️‍🔥🫦 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀❤️‍🔥🫦⌦---------------------➠- 𝐏𝐄𝐄❤️‍🔥🫦 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀❤️‍🔥🫦❤️‍🔥🫦 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀❤️‍🔥🫦⌦---------------------➠- 𝐏𝐄𝐄❤️‍🔥🫦 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀❤️‍🔥🫦❤️‍🔥🫦 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀❤️‍🔥🫦⌦---------------------➠- 𝐏𝐄𝐄❤️‍🔥🫦 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀❤️‍🔥🫦❤️‍🔥🫦 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀❤️‍🔥🫦⌦---------------------➠- 𝐏𝐄𝐄❤️‍🔥🫦 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀❤️‍🔥🫦❤️‍🔥🫦 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀❤️‍🔥🫦⌦---------------------➠- 𝐏𝐄𝐄❤️‍🔥🫦 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀❤️‍🔥🫦❤️‍🔥🫦 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀❤️‍🔥🫦⌦---------------------➠- 𝐏𝐄𝐄❤️‍🔥🫦 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀❤️‍🔥🫦❤️‍🔥🫦 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀❤️‍🔥🫦⌦---------------------➠- 𝐏𝐄𝐄❤️‍🔥🫦 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀❤️‍🔥🫦❤️‍🔥🫦 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀❤️‍🔥🫦⌦---------------------➠- 𝐏𝐄𝐄❤️‍🔥🫦 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀❤️‍🔥🫦❤️‍🔥🫦 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀❤️‍🔥🫦⌦---------------------➠- 𝐏𝐄𝐄❤️‍🔥🫦 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀❤️‍🔥🫦❤️‍🔥🫦 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀❤️‍🔥🫦⌦---------------------➠- 𝐏𝐄𝐄❤️‍🔥🫦 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀❤️‍🔥🫦❤️‍🔥🫦 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀❤️‍🔥🫦⌦---------------------➠- 𝐏𝐄𝐄❤️‍🔥🫦 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀❤️‍🔥🫦❤️‍🔥🫦 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀❤️‍🔥🫦⌦---------------------➠- 𝐏𝐄𝐄❤️‍🔥🫦 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀❤️‍🔥🫦❤️‍🔥🫦 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀❤️‍🔥🫦⌦---------------------➠- 𝐏𝐄𝐄❤️‍🔥🫦 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀❤️‍🔥🫦❤️‍🔥🫦 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀❤️‍🔥🫦⌦---------------------➠- 𝐏𝐄𝐄❤️‍🔥🫦 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀❤️‍🔥🫦❤️‍🔥🫦 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀❤️‍🔥🫦⌦---------------------➠- 𝐏𝐄𝐄❤️‍🔥🫦 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀❤️‍🔥🫦❤️‍🔥🫦 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀❤️‍🔥🫦⌦---------------------➠- 𝐏𝐄𝐄❤️‍🔥🫦 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀❤️‍🔥🫦❤️‍🔥🫦 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀❤️‍🔥🫦⌦---------------------➠- 𝐏𝐄𝐄❤️‍🔥🫦 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀❤️‍🔥🫦❤️‍🔥🫦 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀❤️‍🔥🫦⌦---------------------➠- 𝐏𝐄𝐄❤️‍🔥🫦 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀❤️‍🔥🫦❤️‍🔥🫦 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀❤️‍🔥🫦",
+            "⌦---------------------➠- 𝐏𝐄𝐄😎🫶🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀p😎🫶🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀😎🫶🏻⌦---------------------➠- 𝐏𝐄𝐄😎🫶🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀😎🫶🏻😎🫶🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀😎🫶🏻⌦---------------------➠- 𝐏𝐄𝐄😎🫶🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀😎🫶🏻😎🫶🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀😎🫶🏻⌦---------------------➠- 𝐏𝐄𝐄😎🫶🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀😎🫶🏻😎🫶🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀😎🫶🏻⌦---------------------➠- 𝐏𝐄𝐄😎🫶🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀😎🫶🏻😎🫶🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀😎🫶🏻⌦---------------------➠- 𝐏𝐄𝐄😎🫶🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀😎🫶🏻😎🫶🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀😎🫶🏻⌦---------------------➠- 𝐏𝐄𝐄😎🫶🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀😎🫶🏻😎🫶🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀😎🫶🏻⌦---------------------➠- 𝐏𝐄𝐄😎🫶🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀😎🫶🏻😎🫶🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀😎🫶🏻⌦---------------------➠- 𝐏𝐄𝐄😎🫶🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀😎🫶🏻😎🫶🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀😎🫶🏻⌦---------------------➠- 𝐏𝐄𝐄😎🫶🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀😎🫶🏻😎🫶🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀😎🫶🏻⌦---------------------➠- 𝐏𝐄𝐄😎🫶🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀😎🫶🏻😎🫶🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀😎🫶🏻⌦---------------------➠- 𝐏𝐄𝐄😎🫶🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀😎🫶🏻😎🫶🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀😎🫶🏻⌦---------------------➠- 𝐏𝐄𝐄😎🫶🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀😎🫶🏻😎🫶🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀😎🫶🏻⌦---------------------➠- 𝐏𝐄𝐄😎🫶🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀😎🫶🏻😎🫶🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀😎🫶🏻⌦---------------------➠- 𝐏𝐄𝐄😎🫶🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀😎🫶🏻😎🫶🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀😎🫶🏻⌦---------------------➠- 𝐏𝐄𝐄😎🫶🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀😎🫶🏻😎🫶🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀😎🫶🏻⌦---------------------➠- 𝐏𝐄𝐄😎🫶🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀😎🫶🏻😎🫶🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀😎🫶🏻⌦---------------------➠- 𝐏𝐄𝐄😎🫶🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀😎🫶🏻😎🫶🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀😎🫶🏻⌦---------------------➠- 𝐏𝐄𝐄😎🫶🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀😎🫶🏻😎🫶🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀😎🫶🏻⌦---------------------➠- 𝐏𝐄𝐄😎🫶🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀😎🫶🏻😎🫶🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀😎🫶🏻⌦---------------------➠- 𝐏𝐄𝐄😎🫶🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀😎🫶🏻😎🫶🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀😎🫶🏻⌦---------------------➠- 𝐏𝐄𝐄😎🫶🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀😎🫶🏻😎🫶🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀😎🫶🏻⌦---------------------➠- 𝐏𝐄𝐄😎🫶🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀😎🫶🏻😎🫶🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀😎🫶🏻⌦---------------------➠- 𝐏𝐄𝐄😎🫶🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀😎🫶🏻😎🫶🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀😎🫶🏻⌦---------------------➠- 𝐏𝐄𝐄😎🫶🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀😎🫶🏻😎🫶🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀😎🫶🏻⌦---------------------➠- 𝐏𝐄𝐄😎🫶🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀😎🫶🏻😎🫶🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀😎🫶🏻⌦---------------------➠- 𝐏𝐄𝐄😎🫶🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀😎🫶🏻😎🫶🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀😎🫶🏻⌦---------------------➠- 𝐏𝐄𝐄😎🫶🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀😎🫶🏻😎🫶🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀😎🫶🏻⌦---------------------➠- 𝐏𝐄𝐄😎🫶🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀😎🫶🏻😎🫶🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀😎🫶🏻",
+            "⌦---------------------➠- 𝐏𝐄𝐄🕺🏻💃🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀p🕺🏻💃🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🕺🏻💃🏻⌦---------------------➠- 𝐏𝐄𝐄🕺🏻💃🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🕺🏻💃🏻🕺🏻💃🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🕺🏻💃🏻⌦---------------------➠- 𝐏𝐄𝐄🕺🏻💃🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🕺🏻💃🏻🕺🏻💃🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🕺🏻💃🏻⌦---------------------➠- 𝐏𝐄𝐄🕺🏻💃🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🕺🏻💃🏻🕺🏻💃🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🕺🏻💃🏻⌦---------------------➠- 𝐏𝐄𝐄🕺🏻💃🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🕺🏻💃🏻🕺🏻💃🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🕺🏻💃🏻⌦---------------------➠- 𝐏𝐄𝐄🕺🏻💃🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🕺🏻💃🏻🕺🏻💃🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🕺🏻💃🏻⌦---------------------➠- 𝐏𝐄𝐄🕺🏻💃🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🕺🏻💃🏻🕺🏻💃🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🕺🏻💃🏻⌦---------------------➠- 𝐏𝐄𝐄🕺🏻💃🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🕺🏻💃🏻🕺🏻💃🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🕺🏻💃🏻⌦---------------------➠- 𝐏𝐄𝐄🕺🏻💃🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🕺🏻💃🏻🕺🏻💃🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🕺🏻💃🏻⌦---------------------➠- 𝐏𝐄𝐄🕺🏻💃🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🕺🏻💃🏻🕺🏻💃🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🕺🏻💃🏻⌦---------------------➠- 𝐏𝐄𝐄🕺🏻💃🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🕺🏻💃🏻🕺🏻💃🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🕺🏻💃🏻⌦---------------------➠- 𝐏𝐄𝐄🕺🏻💃🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🕺🏻💃🏻🕺🏻💃🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🕺🏻💃🏻⌦---------------------➠- 𝐏𝐄𝐄🕺🏻💃🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🕺🏻💃🏻🕺🏻💃🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🕺🏻💃🏻⌦---------------------➠- 𝐏𝐄𝐄🕺🏻💃🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🕺🏻💃🏻🕺🏻💃🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🕺🏻💃🏻⌦---------------------➠- 𝐏𝐄𝐄🕺🏻💃🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🕺🏻💃🏻🕺🏻💃🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🕺🏻💃🏻⌦---------------------➠- 𝐏𝐄𝐄🕺🏻💃🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🕺🏻💃🏻🕺🏻💃🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🕺🏻💃🏻⌦---------------------➠- 𝐏𝐄𝐄🕺🏻💃🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🕺🏻💃🏻🕺🏻💃🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🕺🏻💃🏻⌦---------------------➠- 𝐏𝐄𝐄🕺🏻💃🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🕺🏻💃🏻🕺🏻💃🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🕺🏻💃🏻⌦---------------------➠- 𝐏𝐄𝐄🕺🏻💃🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🕺🏻💃🏻🕺🏻💃🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🕺🏻💃🏻⌦---------------------➠- 𝐏𝐄𝐄🕺🏻💃🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🕺🏻💃🏻🕺🏻💃🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🕺🏻💃🏻⌦---------------------➠- 𝐏𝐄𝐄🕺🏻💃🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🕺🏻💃🏻🕺🏻💃🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🕺🏻💃🏻⌦---------------------➠- 𝐏𝐄𝐄🕺🏻💃🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🕺🏻💃🏻🕺🏻💃🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🕺🏻💃🏻⌦---------------------➠- 𝐏𝐄𝐄🕺🏻💃🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🕺🏻💃🏻🕺🏻💃🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🕺🏻💃🏻⌦---------------------➠- 𝐏𝐄𝐄🕺🏻💃🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🕺🏻💃🏻🕺🏻💃🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🕺🏻💃🏻⌦---------------------➠- 𝐏𝐄𝐄🕺🏻💃🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🕺🏻💃🏻🕺🏻💃🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🕺🏻💃🏻⌦---------------------➠- 𝐏𝐄𝐄🕺🏻💃🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🕺🏻💃🏻🕺🏻💃🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🕺🏻💃🏻⌦---------------------➠- 𝐏𝐄𝐄🕺🏻💃🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🕺🏻💃🏻🕺🏻💃🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🕺🏻💃🏻⌦---------------------➠- 𝐏𝐄𝐄🕺🏻💃🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🕺🏻💃🏻🕺🏻💃🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🕺🏻💃🏻⌦---------------------➠- 𝐏𝐄𝐄🕺🏻💃🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🕺🏻💃🏻🕺🏻💃🏻 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🕺🏻💃🏻",
+            "⌦---------------------➠- 𝐏𝐄𝐄🥶🎀 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀p🥶🎀 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🥶🎀⌦---------------------➠- 𝐏𝐄𝐄🥶🎀 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🥶🎀🥶🎀 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🥶🎀⌦---------------------➠- 𝐏𝐄𝐄🥶🎀 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🥶🎀🥶🎀 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🥶🎀⌦---------------------➠- 𝐏𝐄𝐄🥶🎀 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🥶🎀🥶🎀 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🥶🎀⌦---------------------➠- 𝐏𝐄𝐄🥶🎀 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🥶🎀🥶🎀 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🥶🎀⌦---------------------➠- 𝐏𝐄𝐄🥶🎀 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🥶🎀🥶🎀 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🥶🎀⌦---------------------➠- 𝐏𝐄𝐄🥶🎀 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🥶🎀🥶🎀 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🥶🎀⌦---------------------➠- 𝐏𝐄𝐄🥶🎀 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🥶🎀🥶🎀 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🥶🎀⌦---------------------➠- 𝐏𝐄𝐄🥶🎀 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🥶🎀🥶🎀 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🥶🎀⌦---------------------➠- 𝐏𝐄𝐄🥶🎀 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🥶🎀🥶🎀 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🥶🎀⌦---------------------➠- 𝐏𝐄𝐄🥶🎀 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🥶🎀🥶🎀 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🥶🎀⌦---------------------➠- 𝐏𝐄𝐄🥶🎀 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🥶🎀🥶🎀 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🥶🎀⌦---------------------➠- 𝐏𝐄𝐄🥶🎀 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🥶🎀🥶🎀 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🥶🎀⌦---------------------➠- 𝐏𝐄𝐄🥶🎀 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🥶🎀🥶🎀 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🥶🎀⌦---------------------➠- 𝐏𝐄𝐄🥶🎀 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🥶🎀🥶🎀 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🥶🎀⌦---------------------➠- 𝐏𝐄𝐄🥶🎀 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🥶🎀🥶🎀 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🥶🎀⌦---------------------➠- 𝐏𝐄𝐄🥶🎀 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🥶🎀🥶🎀 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🥶🎀⌦---------------------➠- 𝐏𝐄𝐄🥶🎀 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🥶🎀🥶🎀 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🥶🎀⌦---------------------➠- 𝐏𝐄𝐄🥶🎀 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🥶🎀🥶🎀 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🥶🎀⌦---------------------➠- 𝐏𝐄𝐄🥶🎀 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🥶🎀🥶🎀 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🥶🎀⌦---------------------➠- 𝐏𝐄𝐄🥶🎀 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🥶🎀🥶🎀 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🥶🎀⌦---------------------➠- 𝐏𝐄𝐄🥶🎀 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🥶🎀🥶🎀 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🥶🎀⌦---------------------➠- 𝐏𝐄𝐄🥶🎀 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🥶🎀🥶🎀 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🥶🎀⌦---------------------➠- 𝐏𝐄𝐄🥶🎀 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🥶🎀🥶🎀 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🥶🎀⌦---------------------➠- 𝐏𝐄𝐄🥶🎀 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🥶🎀🥶🎀 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🥶🎀⌦---------------------➠- 𝐏𝐄𝐄🥶🎀 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🥶🎀🥶🎀 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🥶🎀⌦---------------------➠- 𝐏𝐄𝐄🥶🎀 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🥶🎀🥶🎀 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🥶🎀⌦---------------------➠- 𝐏𝐄𝐄🥶🎀 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🥶🎀🥶🎀 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🥶🎀⌦---------------------➠- 𝐏𝐄𝐄🥶🎀 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🥶🎀🥶🎀 𝘾𝙃𝘼𝙍 𝘾𝙃𝘼𝙑𝘼𝙉𝙄 𝙂𝙃𝙊𝘿𝙀 𝙋𝙀 [SHAILESH/RONAK/VARUN/SPIDEY/ZEEBT/DEFNOT] 𝙆𝙄 𝙈𝘼𝘼 𝙔𝙊𝙍𝙄𝘾𝙃𝙄𝙄𝙄 𝙆𝙀 𝙇𝙊𝘿𝙀 𝙋𝙀🥶🎀"
+        ]
+
+    def extract_thread_id_from_url(self, url):
+        patterns = [r'/direct/t/(\d+)', r'thread_id=(\d+)']
+        for pattern in patterns:
+            match = re.search(pattern, url)
+            if match:
+                return match.group(1)
+        return None
+
+    def create_user_agent(self, agent_id):
+        android_versions = ["10.0.0", "11.0.0", "12.0.0", "13.0.0", "14.0.0"]
+        devices = ["SM-G991B", "SM-G996B", "SM-G998B", "SM-F926B", "SM-F711B"]
+        android = random.choice(android_versions)
+        device = random.choice(devices)
+        return f"Instagram 265.0.0.{agent_id+50}.{random.randint(100, 999)} Android ({device}; {android}; en_US)"
+
+    def load_sessions(self):
+        if os.path.exists(self.session_file):
+            try:
+                with open(self.session_file, 'r') as f:
+                    sessions = json.load(f)
+                self.loaded_sessions = len(sessions)
+                console.print(f"[bold green]📂 LOADED {self.loaded_sessions} SAVED SESSIONS[/bold green]\n")
+                return sessions
+            except:
+                pass
+        return {}
+
+    def save_sessions(self):
+        
+        sessions = {}
+        for account_id, client in enumerate(self.clients):
+            if account_id in self.active_agents: 
+                try:
+                    session_data = {
+                        'user_agent': client.get_settings().get('user_agent', ''),
+                        'cookies': client.get_settings().get('cookies', {})
+                    }
+                    sessions[f'account_{account_id}'] = session_data
+                except:
+                    continue
+        with open(self.session_file, 'w') as f:
+            json.dump(sessions, f, indent=2)
+
+    def display_header(self, show_stats=False):
+        terminal_width = os.get_terminal_size().columns
+        title = "[bold red][ • ] IG SPAMMER BY DAAKU[/bold red]"
+        title_length = len(title.replace("[bold red]", "").replace("[/bold red]", ""))
+        padding = (terminal_width - title_length) // 2
+        console.print(" " * padding + title + "\n")
+        
+        if show_stats:
+            elapsed = time.time() - self.start_time if self.start_time else 0
+            current_rate = self.success_count / elapsed if elapsed > 0 else 0
+            stats_line = f"[bold white][ATTEMPT] {self.total_sent} [SUCCESS] {self.success_count} [FAILED] {self.fail_count}[/bold white]"
+            rate_line = f"[bold cyan]⚡ CURRENT RATE: {current_rate:.0f}/sec | ACTIVE AGENTS: {len(self.active_agents)}[/bold cyan]"
+            stats_length = len(stats_line.replace("[bold white]", "").replace("[/bold white]", ""))
+            rate_length = len(rate_line.replace("[bold cyan]", "").replace("[/cyan]", ""))
+            stats_padding = (terminal_width - stats_length) // 2
+            rate_padding = (terminal_width - rate_length) // 2
+            console.print(" " * stats_padding + stats_line)
+            console.print(" " * rate_padding + rate_line + "\n")
+
+    def get_account_credentials(self):
+        console.print("\n[bold cyan]📝 ENTER ACCOUNT CREDENTIALS[/bold cyan]\n")
+        console.print("[bold yellow]Note: You can add unlimited accounts[/bold yellow]\n")
+        
+        while True:
+            try:
+                self.num_accounts = int(console.input("[bold yellow]HOW MANY ACCOUNTS WILL YOU USE? [/bold yellow]").strip())
+                if self.num_accounts >= 1:
+                    break
+                console.print("[bold red]❌ PLEASE ENTER A NUMBER GREATER THAN 0[/bold red]")
+            except:
+                console.print("[bold red]❌ PLEASE ENTER A VALID NUMBER[/bold red]")
+        
+        console.print(f"\n[bold cyan]ENTER CREDENTIALS FOR {self.num_accounts} ACCOUNTS:[/bold cyan]\n")
+        
+        for i in range(self.num_accounts):
+            while True:
+                username = console.input(f"[bold yellow]ACCOUNT {i+1} USERNAME: [/bold yellow]").strip()
+                password = console.input(f"[bold yellow]ACCOUNT {i+1} PASSWORD: [/bold yellow]").strip()
+                if username and password:
+                    self.account_credentials.append((username, password))
+                    break
+                console.print("[bold red]❌ PLEASE ENTER BOTH USERNAME AND PASSWORD[/bold red]")
+
+    def login_all_accounts(self):
+        self.display_header(show_stats=False)
+        console.print("\n[bold yellow]🔐 LOGGING IN ACCOUNTS...[/bold yellow]\n")
+        
+        self.clients = [Client() for _ in range(self.num_accounts)]
+        saved_sessions = self.load_sessions()
+        loaded_count = 0
+        
+        for i in range(self.num_accounts):
+            try:
+                
+                session_key = f'account_{i}'
+                if session_key in saved_sessions:
+                    session_data = saved_sessions[session_key]
+                    client = self.clients[i]
+                    if 'user_agent' in session_data:
+                        client.set_user_agent(session_data['user_agent'])
+                    if 'cookies' in session_data:
+                        client.set_settings({'cookies': session_data['cookies']})
+                    client.account_info() 
+                    console.print(f"ACCOUNT {i+1} ✔️ (SESSION)")
+                    self.active_agents.add(i)
+                    loaded_count += 1
+            except Exception as e:
+                console.print(f"ACCOUNT {i+1} session failed: {str(e)[:30]}")
+        
+        for i, (username, password) in enumerate(self.account_credentials):
+            if i in self.active_agents:
+                continue
+            try:
+                user_agent = self.create_user_agent(i)
+                self.clients[i].set_user_agent(user_agent)
+                warnings.filterwarnings("ignore")
+                self.clients[i].login(username, password)
+                console.print(f"ACCOUNT {i+1} ✔️")
+                self.active_agents.add(i)
+            except Exception as e:
+                error_msg = str(e)
+                if "429" in error_msg or "rate limit" in error_msg.lower():
+                    console.print(f"ACCOUNT {i+1} ❌ (RATE LIMIT)")
+                elif "challenge" in error_msg.lower():
+                    console.print(f"ACCOUNT {i+1} ❌ (CHALLENGE)")
+                else:
+                    console.print(f"ACCOUNT {i+1} ❌")
+
+        self.save_sessions()
+        
+        console.print(f"\n[bold green]✅ LOGGED IN: {len(self.active_agents)}/{self.num_accounts} ACCOUNTS[/bold green]")
+        console.print(f"[bold red]❌ FAILED: {self.num_accounts - len(self.active_agents)}/{self.num_accounts} ACCOUNTS[/bold red]")
+        if len(self.active_agents) > 0:
+            console.print(f"[bold cyan]📊 SESSIONS SAVED FOR NEXT TIME[/bold cyan]")
+        return len(self.active_agents) > 0
+
+    def get_agent_counts_per_account(self):
+        console.print("\n[bold cyan]⚡ AGENT CONFIGURATION PER ACCOUNT[/bold cyan]\n")
+        self.agents_per_account = []
+        
+        for i in range(self.num_accounts):
+            if i not in self.active_agents:
+                console.print(f"[bold red]Account {i+1} is not logged in. Skipping agent configuration.[/bold red]")
+                self.agents_per_account.append(0)
+                continue
+
+            while True:
+                prompt = f"[bold yellow]HOW MANY AGENTS FOR ACCOUNT {i+1}? (MAX: {self.max_agents_per_account}) [/bold yellow]"
+                try:
+                    agent_count = int(console.input(prompt).strip())
+                    if 1 <= agent_count <= self.max_agents_per_account:
+                        self.agents_per_account.append(agent_count)
+                        console.print(f"[bold green]✅ Set {agent_count} agents for Account {i+1}[/bold green]")
+                        break
+                    else:
+                        console.print(f"[bold red]❌ PLEASE ENTER A NUMBER BETWEEN 1 AND {self.max_agents_per_account}[/bold red]")
+                except:
+                    console.print("[bold red]❌ PLEASE ENTER A VALID NUMBER[/bold red]")
+        
+        self.num_agents = sum(self.agents_per_account)
+        console.print(f"\n[bold green]✅ TOTAL AGENTS TO BE CREATED: {self.num_agents}[/bold green]")
+        return self.num_agents > 0
+
+    def create_agent_clients(self):
+        console.print(f"\n[bold yellow]🛠️ INITIALIZING {self.num_agents} AGENTS...[/bold yellow]\n")
+        
+        self.agent_clients = []
+        final_agent_mapping = {}
+        current_agent_id = 0
+
+        for account_id, num_agents in enumerate(self.agents_per_account):
+            if num_agents == 0 or account_id not in self.active_agents:
+                continue
+            
+            # Get the source client (the one that is logged in)
+            source_client = self.clients[account_id]
+            
+            for i in range(num_agents):
+                try:
+                    
+                    agent_client = Client()
+                    
+                    
+                    username, password = self.account_credentials[account_id]
+                    agent_client.set_user_agent(self.create_user_agent(current_agent_id + account_id * 100))
+                    warnings.filterwarnings("ignore")
+                    agent_client.login(username, password)
+                    
+                    self.agent_clients.append(agent_client)
+                    final_agent_mapping[current_agent_id] = account_id
+                    console.print(f"Agent {current_agent_id + 1} (from Account {account_id + 1}) ✔️")
+                    current_agent_id += 1
+                except Exception as e:
+                    console.print(f"Agent {current_agent_id + 1} (from Account {account_id + 1}) ❌ - {str(e)[:50]}")
+        
+        
+        self.clients = self.agent_clients
+        self.account_agent_mapping = final_agent_mapping
+        self.active_agents = set(range(len(self.clients)))
+        self.agent_speeds = [0] * len(self.clients)
+        
+        console.print(f"\n[bold green]✅ SUCCESSFULLY INITIALIZED {len(self.clients)} AGENTS[/bold green]")
+        return len(self.clients) > 0
+
+    def get_group_urls(self):
+        console.print("\n[bold cyan]🔗 ENTER GROUP CHAT URLs[/bold cyan]\n")
+        console.print("[bold yellow]Example URLs:[/bold yellow]")
+        console.print("[bold white]• https://www.instagram.com/direct/t/123456789/[/bold white]")
+        console.print("[bold white]• https://www.instagram.com/direct/inbox/?thread_id=123456789[/bold white]\n")
+        
+        while True:
+            try:
+                num_groups = int(console.input("[bold yellow]HOW MANY GROUPS DO YOU WANT TO SPAM? [/bold yellow]").strip())
+                if num_groups > 0:
+                    break
+                console.print("[bold red]❌ PLEASE ENTER A NUMBER GREATER THAN 0[/bold red]")
+            except:
+                console.print("[bold red]❌ PLEASE ENTER A VALID NUMBER[/bold red]")
+        
+        group_targets = []
+        for i in range(num_groups):
+            console.print(f"\n[bold cyan]GROUP {i+1}:[/bold cyan]")
+            while True:
+                url = console.input("[bold yellow]ENTER GROUP CHAT URL: [/bold yellow]").strip()
+                if not url:
+                    console.print("[bold red]❌ PLEASE ENTER A URL[/bold red]")
+                    continue
+                thread_id = self.extract_thread_id_from_url(url)
+                if thread_id:
+                    group_targets.append({
+                        'thread_id': thread_id,
+                        'url': url,
+                        'name': f"Group {i+1}"
+                    })
+                    console.print(f"[bold green]✅ THREAD ID EXTRACTED: {thread_id}[/bold green]")
+                    break
+                else:
+                    console.print("[bold red]❌ INVALID URL OR COULD NOT EXTRACT THREAD ID[/bold red]")
+                    console.print("[bold yellow]Please make sure the URL contains a thread ID[/bold yellow]")
+        
+        return group_targets
+
+    def agent_worker(self, agent_id, targets):
+        local_success = 0
+        consecutive_failures = 0
+        max_failures = 10
+        
+        while self.running:
+            try:
+                
+                for target in targets:
+                    if not self.running or agent_id not in self.active_agents:
+                        break
+                    
+                    thread_id = target['thread_id']
+                    for _ in range(5): 
+                        if not self.running or agent_id not in self.active_agents:
+                            break
+                        try:
+                            message = random.choice(self.spam_messages)
+                            self.clients[agent_id].direct_send(message, thread_ids=[thread_id])
+                            local_success += 1
+                            consecutive_failures = 0
+                            with self.lock:
+                                self.success_count += 1
+                                self.total_sent += 1
+                        except Exception as e:
+                            
+                            if "challenge_required" in str(e).lower() or "login_required" in str(e).lower():
+                                with self.lock:
+                                    if agent_id in self.active_agents:
+                                        self.active_agents.remove(agent_id)
+                                console.print(f"[bold yellow]Agent {agent_id+1} marked for revival due to auth error.[/bold yellow]")
+                                break 
+                            
+                            consecutive_failures += 1
+                            with self.lock:
+                                self.fail_count += 1
+                            if consecutive_failures >= max_failures:
+                                time.sleep(random.uniform(5, 10))
+                                consecutive_failures = 0
+                        time.sleep(random.uniform(0.1, 0.3)) 
+                    
+                    time.sleep(random.uniform(0.5, 1.5)) 
+
+            except Exception as e:
+                
+                time.sleep(random.uniform(1, 3))
+                continue
+
+    def background_health_checker(self):
+        """Runs in the background to revive dead agents without blocking spam."""
+        while self.running:
+            try:
+                time.sleep(30) 
+                if not self.running: break
+
+                agents_to_revive = []
+                for agent_id in list(self.active_agents):
+                    try:
+                        
+                        self.clients[agent_id].account_info()
+                    except:
+                        agents_to_revive.append(agent_id)
+                
+                for agent_id in agents_to_revive:
+                    if not self.running: break
+                    console.print(f"[bold yellow]⚠️ Agent {agent_id+1} unresponsive, attempting recovery...[/bold yellow]")
+                    try:
+                        parent_account_id = self.account_agent_mapping.get(agent_id)
+                        if parent_account_id is not None and parent_account_id < len(self.account_credentials):
+                            username, password = self.account_credentials[parent_account_id]
+                            revived_client = Client()
+                            revived_client.set_user_agent(self.create_user_agent(agent_id + parent_account_id * 100))
+                            revived_client.login(username, password)
+                            
+                            with self.lock:
+                                self.clients[agent_id] = revived_client
+                                
+                                self.active_agents.add(agent_id)
+                            console.print(f"[bold green]✅ Agent {agent_id+1} revived (re-login)[/bold green]")
+                        else:
+                             console.print(f"[bold red]❌ Agent {agent_id+1} failed to revive: No parent credentials found.[/bold red]")
+                    except Exception as revive_error:
+                        console.print(f"[bold red]❌ Agent {agent_id+1} failed to revive: {str(revive_error)[:50]}[/bold red]")
+                        with self.lock:
+                            
+                            if agent_id in self.active_agents:
+                                self.active_agents.remove(agent_id)
+            except Exception as e:
+                
+                pass
+
+
+    def start_spam(self, targets):
+        self.running = True
+        self.total_sent = 0
+        self.success_count = 0
+        self.fail_count = 0
+        self.start_time = time.time()
+        self.agent_speeds = [0] * len(self.clients)
+
+        self.display_header(show_stats=True)
+        console.print(f"[bold red]🚀 SPAM ACTIVATED[/bold red]")
+        console.print(f"[bold yellow]🎯 TARGETS:[/bold yellow] {len(targets)} groups")
+        console.print(f"[bold yellow]👥 AGENTS:[/bold yellow] {len(self.active_agents)}")
+        console.print(f"[bold yellow]⚡ SPEED:[/bold yellow] 5 MSG/SEC PER AGENT")
+        console.print(f"[bold red]⏱️ TOTAL POWER: {len(self.active_agents) * 5} MSG/SEC[/bold red]")
+        console.print(f"[bold green]🌙 24/7 MODE: ENABLED[/bold green]\n")
+
+        # Start the background health checker thread
+        self.health_check_thread = threading.Thread(target=self.background_health_checker, daemon=True)
+        self.health_check_thread.start()
+        console.print("[bold cyan]🩺 Background health checker started.[/bold cyan]\n")
+
+        with ThreadPoolExecutor(max_workers=len(self.active_agents)) as executor:
+            try:
+                # Submit all agent workers to the thread pool
+                futures = {executor.submit(self.agent_worker, agent_id, targets): agent_id for agent_id in self.active_agents}
+                
+                console.print("[bold green]✅ ALL AGENTS DEPLOYED - SPAMMING STARTED[/bold green]\n")
+                console.print("[bold red]⚠️ PRESS CTRL+C TO STOP[/bold red]\n")
+                console.print("[bold cyan]💡 RUNNING IN 24/7 MODE - WILL CONTINUE INDEFINITELY[/bold cyan]\n")
+                
+                
+                while self.running:
+                    time.sleep(5) 
+                    with self.lock:
+                        self.display_header(show_stats=True)
+                        console.print(f"[bold green]👥 ACTIVE AGENTS: {len(self.active_agents)}[/bold green]")
+                        console.print(f"[bold cyan]📊 TOTAL SENT: {self.success_count} | FAILED: {self.fail_count}[/bold cyan]")
+                        
+                        sorted_agents = sorted([(i, speed) for i, speed in enumerate(self.agent_speeds) if speed > 0], key=lambda x: x[1], reverse=True)[:5]
+                        if sorted_agents:
+                            console.print("\n[bold yellow]⚡ TOP PERFORMERS:[/bold yellow]")
+                            for idx, (agent_id, speed) in enumerate(sorted_agents):
+                                console.print(f"[bold white]Agent {agent_id+1}:[/bold white] {speed:.1f} msg/sec")
+                        print()
+
+            except KeyboardInterrupt:
+                self.running = False
+                console.print("\n[bold yellow]🛑 Shutdown signal received. Stopping agents...[/bold yellow]")
+        
+        
+        elapsed = time.time() - self.start_time
+        total_rate = self.success_count / elapsed if elapsed > 0 else 0
+        self.display_header(show_stats=True)
+        console.print("\n[bold green]✅ SPAM COMPLETE[/bold green]")
+        console.print(f"[bold cyan]📊 FINAL STATS:[/bold cyan]")
+        console.print(f"[bold white]• TOTAL SENT: {self.success_count}[/bold white]")
+        console.print(f"[bold white]• TOTAL ATTEMPTS: {self.total_sent}[/bold white]")
+        console.print(f"[bold red]• FAILED: {self.fail_count}[/bold red]")
+        console.print(f"[bold cyan]• AVERAGE RATE: {total_rate:.1f} messages/sec[/bold cyan]")
+        console.print(f"[bold yellow]• DURATION: {elapsed:.1f} seconds[/bold yellow]\n")
+
+
+def main():
+    spammer = MassSpammer()
+    spammer.display_header(show_stats=False)
+    
+    # Step 1: Get account credentials
+    spammer.get_account_credentials()
+    
+    # Step 2: Login all accounts
+    if not spammer.login_all_accounts():
+        console.print("[bold red]❌ CANNOT PROCEED WITHOUT LOGGED IN ACCOUNTS[/bold red]")
+        return
+    
+    # Step 3: Get agent counts for each account
+    if not spammer.get_agent_counts_per_account():
+        console.print("[bold red]❌ CANNOT PROCEED WITHOUT AGENTS[/bold red]")
+        return
+
+    # Step 4: Create the individual agent clients
+    if not spammer.create_agent_clients():
+        console.print("[bold red]❌ FAILED TO INITIALIZE AGENTS[/bold red]")
+        return
+
+    # Step 5: Get group URLs
+    targets = spammer.get_group_urls()
+    if not targets:
+        console.print("[bold red]❌ NO GROUPS PROVIDED[/bold red]")
+        return
+    
+    # Step 6: Show summary and start spam
+    console.print(f"\n[bold cyan]⚡ SPAM CONFIGURATION SUMMARY[/bold cyan]")
+    console.print(f"[bold yellow]• ACCOUNTS LOGGED IN:[/bold yellow] {len(set(spammer.account_agent_mapping.values()))}/{spammer.num_accounts}")
+    console.print(f"[bold yellow]• ACTIVE AGENTS:[/bold yellow] {len(spammer.active_agents)}")
+    console.print(f"[bold yellow]• TARGETS SELECTED:[/bold yellow] {len(targets)} groups")
+    console.print(f"[bold yellow]• TARGETS:[/bold yellow]")
+    for idx, target in enumerate(targets):
+        console.print(f"[bold white] {idx+1}.[/bold white] {target['name']} (ID: {target['thread_id']})")
+    console.print(f"[bold yellow]• MESSAGES:[/bold yellow] Random from {len(spammer.spam_messages)} templates")
+    console.print(f"[bold green]• 24/7 MODE: ENABLED (WILL RUN INDEFINITELY)[/bold green]")
+    console.print(f"[bold red]• ESTIMATED POWER: {len(spammer.active_agents) * 5} MSG/SEC[/bold red]\n")
+    
+    console.print("\n[bold red]🚀 STARTING IN 3 SECONDS...[/bold red]")
+    for i in range(3, 0, -1):
+        console.print(f"[bold red]{i}...[/bold red]")
+        time.sleep(1)
+    
+    spammer.start_spam(targets)
+
+if __name__ == "__main__":
+    try:
+        main()
+    except KeyboardInterrupt:
+        console.print("\n\n[bold red]⚠️ TERMINATED BY USER[/bold red]")
+    except Exception as e:
+        console.print(f"\n[bold red]❌ FATAL ERROR: {str(e)}[/bold red]")
